@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="ms">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Jadual Bertugas PPS — Ahad hingga Jumaat</title>
+  <style>
+    :root{--bg:#f5f7fb;--card:#ffffff;--muted:#6b7280;--accent:#0f172a;--accent-2:#0ea5a4}
+    *{box-sizing:border-box;font-family:Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial}
+    body{margin:0;background:var(--bg);color:var(--accent);padding:18px}
+    .wrap{max-width:1100px;margin:0 auto}
+    header{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+    h1{font-size:20px;margin:0}
+    p.lead{margin:4px 0 0;color:var(--muted);font-size:13px}
+
+    .controls{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+    button{background:var(--accent-2);color:#fff;border:0;padding:8px 10px;border-radius:8px;cursor:pointer}
+    button.ghost{background:transparent;color:var(--accent-2);border:1px solid rgba(15,23,42,0.08)}
+
+    .card{background:var(--card);padding:12px;border-radius:12px;box-shadow:0 6px 18px rgba(2,6,23,0.06)}
+    .filters{display:flex;gap:8px;align-items:center;margin-bottom:10px}
+    select,input[type=search]{padding:8px;border-radius:8px;border:1px solid #e6e9ef}
+
+    table{width:100%;border-collapse:collapse;font-size:14px}
+    thead th{background:#f3f4f6;padding:10px;text-align:left;border-bottom:1px solid #e6e9ef}
+    tbody td{padding:10px;border-bottom:1px solid #f1f5f9}
+    tbody tr:nth-child(even){background:#fbfbfd}
+    .tag{display:inline-block;padding:4px 8px;border-radius:999px;font-size:12px}
+    .tag.pagi{background:#eef2ff;color:#3730a3}
+    .tag.petang{background:#fff7ed;color:#92400e}
+    .tag.malam{background:#ecfeff;color:#026873}
+
+    @media(print){.controls, header, .filters {display:none} body{padding:0} .wrap{max-width:100%}}
+    @media(max-width:720px){thead{display:none} tbody td{display:block;padding:12px} tbody td::before{content:attr(data-label);font-weight:600;display:block;margin-bottom:6px;color:var(--muted)} tbody tr{margin-bottom:10px;border:1px solid #eef2ff;border-radius:8px;overflow:hidden}}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>Jadual Bertugas PPS — Ahad hingga Jumaat</h1>
+        <p class="lead">Tunjukkan nama, syif, masa dan hari. Boleh cetak atau eksport CSV.</p>
+      </div>
+      <div>
+        <button id="btnPrint">Cetak</button>
+        <button id="btnExport">Eksport CSV</button>
+      </div>
+    </header>
+
+    <section class="card">
+      <div class="filters">
+        <label>Hari: <select id="filterHari"><option value="Semua">Semua</option><option>Ahad</option><option>Isnin</option><option>Selasa</option><option>Rabu</option><option>Khamis</option><option>Jumaat</option></select></label>
+        <label>Syif: <select id="filterSyif"><option value="Semua">Semua</option><option value="Pagi">Pagi</option><option value="Petang">Petang</option><option value="Malam">Malam</option></select></label>
+        <input type="search" id="q" placeholder="Cari nama..." />
+        <button class="ghost" id="reset">Reset</button>
+      </div>
+
+      <div style="overflow:auto;">
+        <table id="jadualTable">
+          <thead>
+            <tr>
+              <th>Nama</th>
+              <th>Syif</th>
+              <th>Masa</th>
+              <th>Hari</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <p style="margin-top:10px;color:var(--muted);font-size:13px">Nota: Syif malam diutamakan untuk guru lelaki. Ubah suai data terus dalam kod jika perlu.</p>
+  </div>
+
+  <script>
+    // Data jadual — sumber: perancangan pengguna
+    const jadual = [
+      {Hari:'Ahad',Syif:'Pagi',Masa:'8.00 pagi – 2.00 petang',Nama:'Farah Faizal'},
+      {Hari:'Ahad',Syif:'Pagi',Masa:'8.00 pagi – 2.00 petang',Nama:'Shaheezatul Azwa'},
+      {Hari:'Ahad',Syif:'Pagi',Masa:'8.00 pagi – 2.00 petang',Nama:'Zurina'},
+      {Hari:'Ahad',Syif:'Pagi',Masa:'8.00 pagi – 2.00 petang',Nama:'Wan Hasslin'},
+      {Hari:'Ahad',Syif:'Pagi',Masa:'8.00 pagi – 2.00 petang',Nama:'Nur Sharihah'},
+      {Hari:'Ahad',Syif:'Pagi',Masa:'8.00 pagi – 2.00 petang',Nama:'Nor Maziah'},
+
+      {Hari:'Ahad',Syif:'Petang',Masa:'2.00 petang – 8.00 malam',Nama:'Hafshah'},
+      {Hari:'Ahad',Syif:'Petang',Masa:'2.00 petang – 8.00 malam',Nama:'Norazlina'},
+      {Hari:'Ahad',Syif:'Petang',Masa:'2.00 petang – 8.00 malam',Nama:'Roslida'},
+      {Hari:'Ahad',Syif:'Petang',Masa:'2.00 petang – 8.00 malam',Nama:'Rodiah'},
+      {Hari:'Ahad',Syif:'Petang',Masa:'2.00 petang – 8.00 malam',Nama:'Rashidah'},
+      {Hari:'Ahad',Syif:'Petang',Masa:'2.00 petang – 8.00 malam',Nama:'Sada Hana'},
+
+      {Hari:'Ahad',Syif:'Malam',Masa:'8.00 malam – 8.00 pagi',Nama:'Mohd Shafawi'},
+      {Hari:'Ahad',Syif:'Malam',Masa:'8.00 malam – 8.00 pagi',Nama:'Nik Mazlan'},
+      {Hari:'Ahad',Syif:'Malam',Masa:'8.00 malam – 8.00 pagi',Nama:'Mohd Rosli Zakaria'},
+
+      // Isnin
+      {Hari:'Isnin',Syif:'Pagi',Masa:'8.00 pagi – 2.00 petang',Nama:'Rosmawati'},
+      {Hari:'Isnin',Syif:'Pagi',Masa:'8.00 pagi – 2.00 petang',Nama:'Che Rohani'},
+      {Hari:'Isnin',Syif:'Pagi',Masa:'8.00 pagi – 2.00 petang',Nama:'Wan Nordiran'},
+      {Hari:'Isnin',Syif:'Pagi',Masa:'8.00 pagi – 2.00 petang',Nama:'Noor Azreena'},
+      {Hari:'Isnin',Syif:'Pagi',Masa:'8.00 pagi – 2.00 petang',Nama:'Farah Faizal'},
+      {Hari:'Isnin',Syif:'Pagi',Masa:'8.00 pagi – 2.00 petang',Nama:'Shaheezatul Azwa'},
+
+      {Hari:'Isnin',Syif:'Petang',Masa:'2.00 petang – 8.00 malam',Nama:'Zurina'},
+      {Hari:'Isnin',Syif:'Petang',Masa:'2.00 petang – 8.00 malam',Nama:'Wan Hasslin'},
+      {Hari:'Isnin',Syif:'Petang',Masa:'2.00 petang – 8.00 malam',Nama:'Hafshah'},
+      {Hari:'Isnin',Syif:'Petang',Masa:'2.00 petang – 8.00 malam',Nama:'Nur Sharihah'},
+      {Hari:'Isnin',Syif:'Petang',Masa:'2.00 petang – 8.00 malam',Nama:'Roslida'},
+      {Hari:'Isnin',Syif:'Petang',Masa:'2.00 petang – 8.00 malam',Nama:'Norazlina'},
+
+      {Hari:'Isnin',Syif:'Malam',Masa:'8.00 malam – 8.00 pagi',Nama:'Ismail Nuh'},
+      {Hari:'Isnin',Syif:'Malam',Masa:'8.00 malam – 8.00 pagi',Nama:'Mohamad Rosli Meli'},
+      {Hari:'Isnin',Syif:'Malam',Masa:'8.00 malam – 8.00 pagi',Nama:'Md Anis Rahimi'},
+
+      // Selasa
+      {Hari:'Selasa',Syif:'Pagi',Masa:'8.00 pagi – 2.00 petang',Nama:'Rashidah'},
+      {Hari:'Selasa',Syif:'Pagi',Masa:'8.00 pagi – 2.00 petang',Nama:'Rodiah'},
+      {Hari:'Selasa',Syif:'Pagi',Masa:'8.00 pagi – 2.00 petang',Nama:'Sada Hana'},
+      {Hari:'Selasa',Syif:'Pagi',Masa:'8.00 pagi – 2.00 petang',Nama:'Noor Azreena'},
+      {Hari:'Selasa',Syif:'Pagi',Masa:'8.00 pagi – 2.00 petang',Nama:'Che Rohani'},
+      {Hari:'Selasa',Syif:'Pagi',Masa:'8.00 pagi – 2.00 petang',Nama:'Rosmawati'},
+
+      {Hari:'Selasa',Syif:'Petang',Masa:'2.00 petang – 8.00 malam',Nama:'Farah Faizal'},
+      {Hari:'Selasa',Syif:'Petang',Masa:'2.00 petang – 8.00 malam',Nama:'Shaheezatul Azwa'},
+      {Hari:'Selasa',Syif:'Petang',Masa:'2.00 petang – 8.00 malam',Nama:'Zurina'},
+      {Hari:'Selasa',Syif:'Petang',Masa:'2.00 petang – 8.00 malam',Nama:'Wan Hasslin'},
+      {Hari:'Selasa',Syif:'Petang',Masa:'2.00 petang – 8.00 malam',Nama:'Hafshah'},
+      {Hari:'Selasa',Syif:'Petang',Masa:'2.00 petang – 8.00 malam',Nama:'Nor Maziah'},
+
+      {Hari:'Selasa',Syif:'Malam',Masa:'8.00 malam – 8.00 pagi',Nama:'Nik Mazlee'},
+      {Hari:'Selasa',Syif:'Malam',Masa:'8.00 malam – 8.00 pagi',Nama:'Mohamaad Ali'},
+      {Hari:'Selasa',Syif:'Malam',Masa:'8.00 malam – 8.00 pagi',Nama:'Nik Mazlan'},
+
+      // Rabu
+      {Hari:'Rabu',Syif:'Pagi',Masa:'8.00 pagi – 2.00 petang',Nama:'Nur Sharihah'},
+      {Hari:'Rabu',Syif:'Pagi',Masa:'8.00 pagi – 2.00 petang',Nama:'Roslida'},
+      {Hari:'Rabu',Syif:'Pagi',Masa:'8.00 pagi – 2.00 petang',Nama:'Wan Nordiran'},
+      {Hari:'Rabu',Syif:'Pagi',Masa:'8.00 pagi – 2.00 petang',Nama:'Wan Hasslin'},
+      {Hari:'Rabu',Syif:'Pagi',Masa:'8.00 pagi – 2.00 petang',Nama:'Farah Faizal'},
+      {Hari:'Rabu',Syif:'Pagi',Masa:'8.00 pagi – 2.00 petang',Nama:'Shaheezatul Azwa'},
+
+      {Hari:'Rabu',Syif:'Petang',Masa:'2.00 petang – 8.00 malam',Nama:'Hafshah'},
+      {Hari:'Rabu',Syif:'Petang',Masa:'2.00 petang – 8.00 malam',Nama:'Norazlina'},
+      {Hari:'Rabu',Syif:'Petang',Masa:'2.00 petang – 8.00 malam',Nama:'Rosmawati'},
+      {Hari:'Rabu',Syif:'Petang',Masa:'2.00 petang – 8.00 malam',Nama:'Rodiah'},
+      {Hari:'Rabu',Syif:'Petang',Masa:'2.00 petang – 8.00 malam',Nama:'Rashidah'},
+      {Hari:'Rabu',Syif:'Petang',Masa:'2.00 petang – 8.00 malam',Nama:'Sada Hana'},
+
+      {Hari:'Rabu',Syif:'Malam',Masa:'8.00 malam – 8.00 pagi',Nama:'Mohd Shafawi'},
+      {Hari:'Rabu',Syif:'Malam',Masa:'8.00 malam – 8.00 pagi',Nama:'Nik Mazlan'},
+      {Hari:'Rabu',Syif:'Malam',Masa:'8.00 malam – 8.00 pagi',Nama:'Mohd Rosli Zakaria'},
+
+      // Khamis
+      {Hari:'Khamis',Syif:'Pagi',Masa:'8.00 pagi – 2.00 petang',Nama:'Che Rohani'},
+      {Hari:'Khamis',Syif:'Pagi',Masa:'8.00 pagi – 2.00 petang',Nama:'Noor Azreena'},
+      {Hari:'Khamis',Syif:'Pagi',Masa:'8.00 pagi – 2.00 petang',Nama:'Zurina'},
+      {Hari:'Khamis',Syif:'Pagi',Masa:'8.00 pagi – 2.00 petang',Nama:'Wan Hasslin'},
+      {Hari:'Khamis',Syif:'Pagi',Masa:'8.00 pagi – 2.00 petang',Nama:'Nur Sharihah'},
+      {Hari:'Khamis',Syif:'Pagi',Masa:'8.00 pagi – 2.00 petang',Nama:'Nor Maziah'},
+
+      {Hari:'Khamis',Syif:'Petang',Masa:'2.00 petang – 8.00 malam',Nama:'Roslida'},
+      {Hari:'Khamis',Syif:'Petang',Masa:'2.00 petang – 8.00 malam',Nama:'Rodiah'},
+      {Hari:'Khamis',Syif:'Petang',Masa:'2.00 petang – 8.00 malam',Nama:'Rashidah'},
+      {Hari:'Khamis',Syif:'Petang',Masa:'2.00 petang – 8.00 malam',Nama:'Sada Hana'},
+      {Hari:'Khamis',Syif:'Petang',Masa:'2.00 petang – 8.00 malam',Nama:'Rosmawati'},
+      {Hari:'Khamis',Syif:'Petang',Masa:'2.00 petang – 8.00 malam',Nama:'Wan Nordiran'},
+
+      {Hari:'Khamis',Syif:'Malam',Masa:'8.00 malam – 8.00 pagi',Nama:'Ismail Nuh'},
+      {Hari:'Khamis',Syif:'Malam',Masa:'8.00 malam – 8.00 pagi',Nama:'Mohamad Rosli Meli'},
+      {Hari:'Khamis',Syif:'Malam',Masa:'8.00 malam – 8.00 pagi',Nama:'Md Anis Rahimi'},
+
+      // Jumaat
+      {Hari:'Jumaat',Syif:'Pagi',Masa:'8.00 pagi – 2.00 petang',Nama:'Farah Faizal'},
+      {Hari:'Jumaat',Syif:'Pagi',Masa:'8.00 pagi – 2.00 petang',Nama:'Shaheezatul Azwa'},
+      {Hari:'Jumaat',Syif:'Pagi',Masa:'8.00 pagi – 2.00 petang',Nama:'Zurina'},
+      {Hari:'Jumaat',Syif:'Pagi',Masa:'8.00 pagi – 2.00 petang',Nama:'Wan Hasslin'},
+      {Hari:'Jumaat',Syif:'Pagi',Masa:'8.00 pagi – 2.00 petang',Nama:'Hafshah'},
+      {Hari:'Jumaat',Syif:'Pagi',Masa:'8.00 pagi – 2.00 petang',Nama:'Nor Maziah'},
+
+      {Hari:'Jumaat',Syif:'Petang',Masa:'2.00 petang – 8.00 malam',Nama:'Nur Sharihah'},
+      {Hari:'Jumaat',Syif:'Petang',Masa:'2.00 petang – 8.00 malam',Nama:'Roslida'},
+      {Hari:'Jumaat',Syif:'Petang',Masa:'2.00 petang – 8.00 malam',Nama:'Rodiah'},
+      {Hari:'Jumaat',Syif:'Petang',Masa:'2.00 petang – 8.00 malam',Nama:'Rashidah'},
+      {Hari:'Jumaat',Syif:'Petang',Masa:'2.00 petang – 8.00 malam',Nama:'Sada Hana'},
+      {Hari:'Jumaat',Syif:'Petang',Masa:'2.00 petang – 8.00 malam',Nama:'Rosmawati'},
+
+      {Hari:'Jumaat',Syif:'Malam',Masa:'8.00 malam – 8.00 pagi',Nama:'Nik Mazlee'},
+      {Hari:'Jumaat',Syif:'Malam',Masa:'8.00 malam – 8.00 pagi',Nama:'Mohamaad Ali'},
+      {Hari:'Jumaat',Syif:'Malam',Masa:'8.00 malam – 8.00 pagi',Nama:'Nik Mazlan'},
+    ];
+
+    const tbody = document.querySelector('#jadualTable tbody');
+    const filterHari = document.getElementById('filterHari');
+    const filterSyif = document.getElementById('filterSyif');
+    const q = document.getElementById('q');
+    const btnExport = document.getElementById('btnExport');
+    const btnPrint = document.getElementById('btnPrint');
+    const reset = document.getElementById('reset');
+
+    function renderTable(data){
+      tbody.innerHTML = '';
+      data.forEach(r=>{
+        const tr = document.createElement('tr');
+        const tdNama = document.createElement('td'); tdNama.textContent = r.Nama; tdNama.setAttribute('data-label','Nama');
+        const tdSyif = document.createElement('td'); tdSyif.innerHTML = `<span class=\"tag ${r.Syif.toLowerCase()}\">${r.Syif}</span>`; tdSyif.setAttribute('data-label','Syif');
+        const tdMasa = document.createElement('td'); tdMasa.textContent = r.Masa; tdMasa.setAttribute('data-label','Masa');
+        const tdHari = document.createElement('td'); tdHari.textContent = r.Hari; tdHari.setAttribute('data-label','Hari');
+        tr.appendChild(tdNama); tr.appendChild(tdSyif); tr.appendChild(tdMasa); tr.appendChild(tdHari);
+        tbody.appendChild(tr);
+      });
+    }
+
+    function applyFilters(){
+      const hari = filterHari.value;
+      const syif = filterSyif.value;
+      const qv = q.value.trim().toLowerCase();
+      let filtered = jadual.filter(r=>{
+        if(hari!=='Semua' && r.Hari!==hari) return false;
+        if(syif!=='Semua' && r.Syif!==syif) return false;
+        if(qv && !r.Nama.toLowerCase().includes(qv)) return false;
+        return true;
+      });
+      renderTable(filtered);
+    }
+
+    filterHari.addEventListener('change',applyFilters);
+    filterSyif.addEventListener('change',applyFilters);
+    q.addEventListener('input',applyFilters);
+    reset.addEventListener('click',()=>{filterHari.value='Semua';filterSyif.value='Semua';q.value='';applyFilters()});
+
+    btnPrint.addEventListener('click',()=>window.print());
+
+    function downloadCSV(filename, rows) {
+      if(!rows.length) return;
+      const header = Object.keys(rows[0]);
+      const csv = [header.join(',')].concat(rows.map(r=>header.map(h=>`"${(r[h]||'').toString().replace(/"/g,'""')}"`).join(','))).join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.setAttribute('download', filename);
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    }
+
+    btnExport.addEventListener('click',()=>{
+      downloadCSV('Jadual_Bertugas_PPS_Ahad_Jumaat.csv', jadual);
+    });
+
+    // initial
+    renderTable(jadual);
+  </script>
+</body>
+</html>
